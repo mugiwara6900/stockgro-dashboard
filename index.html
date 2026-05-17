@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StockGro Capstone — Time Series Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+  /* ── Design tokens ─────────────────────────────────────────────────── */
+  :root {
+    --bg:       #F5F5F7;
+    --surface:  #FFFFFF;
+    --surface2: #F2F2F7;
+    --border:   rgba(0,0,0,0.06);
+    --text:     #1D1D1F;
+    --muted:    #86868B;
+    --accent:   #0071E3;
+    --green:    #34C759;
+    --red:      #FF3B30;
+    --orange:   #FF9F0A;
+    --purple:   #BF5AF2;
+    --radius:   18px;
+    --shadow:   0 2px 24px rgba(0,0,0,0.07);
+    --shadow-sm:0 1px 8px  rgba(0,0,0,0.05);
+    --font:     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+
+  /* ── Reset & base ──────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
+  h3 { font-size: 1rem;    font-weight: 600; }
+
+  /* ── Layout ────────────────────────────────────────────────────────── */
+  .page { max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── Hero Header — clean white, centered ───────────────────────────── */
+  .site-hero {
+    background: #FFFFFF;
+    margin: 0 -24px;
+    padding: 56px 24px 44px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .site-hero .eyebrow {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 18px;
+    padding: 5px 14px;
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    background: var(--surface2);
+  }
+  .site-hero h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .site-hero h1 span {
+    color: var(--accent);
+  }
+  .site-hero .subtitle {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 0.88rem;
+    letter-spacing: 0.01em;
+  }
+  .header-meta {
+    display: flex;
+    gap: 8px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+  }
+  .meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 5px 13px;
+    font-size: 0.74rem;
+    color: var(--muted);
+  }
+  .meta-chip strong { color: var(--text); font-weight: 600; }
+  .hero-divider { display: none; }
+  /* ── Section spacing adjustment ────────────────────────────────────── */
+  .post-hero { margin-top: 40px; }
+
+  /* ── Section headers ───────────────────────────────────────────────── */
+  .section { margin-top: 48px; }
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* ── Cards ─────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+  }
+  .card-sm { padding: 18px 20px; }
+
+  /* ── KPI grid ──────────────────────────────────────────────────────── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 22px 20px;
+    border: 1px solid var(--border);
+  }
+  .kpi-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    line-height: 1;
+  }
+  .kpi-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .kpi-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 50px;
+    margin-top: 6px;
+  }
+  .badge-pending {
+    background: rgba(255,159,10,0.12);
+    color: var(--orange);
+  }
+  .badge-green {
+    background: rgba(52,199,89,0.12);
+    color: var(--green);
+  }
+  .badge-red {
+    background: rgba(255,59,48,0.12);
+    color: var(--red);
+  }
+  .badge-blue {
+    background: rgba(0,113,227,0.10);
+    color: var(--accent);
+  }
+
+  /* ── Two-col grid ──────────────────────────────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 768px) {
+    .two-col, .three-col { grid-template-columns: 1fr; }
+  }
+
+  /* ── Tabs ──────────────────────────────────────────────────────────── */
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 4px;
+    width: fit-content;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 6px 16px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    font-family: var(--font);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .tab-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 6px rgba(0,0,0,0.09);
+    font-weight: 600;
+  }
+
+  /* ── Chart containers ──────────────────────────────────────────────── */
+  .chart-wrap { position: relative; }
+  .chart-wrap-sm { height: 200px; }
+  .chart-wrap-md { height: 280px; }
+  .chart-wrap-lg { height: 340px; }
+
+  /* ── Portfolio section ─────────────────────────────────────────────── */
+  .port-layout { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 700px) { .port-layout { grid-template-columns: 1fr; } }
+
+  .alloc-table { width: 100%; border-collapse: collapse; }
+  .alloc-table th {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 6px 0 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .alloc-table td {
+    padding: 11px 0;
+    font-size: 0.88rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .alloc-table tr:last-child td { border-bottom: none; }
+  .ticker-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .alloc-bar-wrap { width: 80px; background: var(--surface2); border-radius: 4px; height: 5px; display: inline-block; vertical-align: middle; }
+  .alloc-bar { height: 5px; border-radius: 4px; }
+
+  /* ── Regime badge ──────────────────────────────────────────────────── */
+  .regime-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 50px;
+  }
+  .regime-bull { background: rgba(52,199,89,0.12); color: var(--green); }
+  .regime-bear { background: rgba(255,59,48,0.12); color: var(--red); }
+  .regime-neut { background: rgba(134,134,139,0.12); color: var(--muted); }
+
+  /* ── Model cards ───────────────────────────────────────────────────── */
+  .model-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+  @media (max-width: 900px) { .model-grid { grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 500px) { .model-grid { grid-template-columns: 1fr; } }
+  .model-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+    border: 1px solid var(--border);
+  }
+  .model-card.best { border-color: rgba(0,113,227,0.3); box-shadow: 0 0 0 2px rgba(0,113,227,0.08), var(--shadow-sm); }
+  .model-name { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .model-mape { font-size: 2rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin: 8px 0 4px; }
+  .model-mape-lbl { font-size: 0.7rem; color: var(--muted); }
+  .model-dir { font-size: 0.85rem; margin-top: 12px; color: var(--muted); }
+  .model-dir span { font-weight: 700; color: var(--text); }
+
+  /* ── Heatmap ───────────────────────────────────────────────────────── */
+  .heatmap-table { border-collapse: collapse; width: 100%; }
+  .heatmap-table th, .heatmap-table td {
+    width: 60px;
+    height: 52px;
+    text-align: center;
+    font-size: 0.75rem;
+    border-radius: 6px;
+    padding: 4px;
+  }
+  .heatmap-table th { font-weight: 600; color: var(--muted); background: transparent; }
+  .heat-val { font-size: 0.78rem; font-weight: 600; }
+
+  /* ── Dynamics grid ─────────────────────────────────────────────────── */
+  .dynamics-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; }
+  @media (max-width: 900px) { .dynamics-grid { grid-template-columns: repeat(3,1fr); } }
+  @media (max-width: 500px) { .dynamics-grid { grid-template-columns: repeat(2,1fr); } }
+  .dyn-card {
+    background: var(--surface);
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    padding: 16px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .dyn-ticker { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .dyn-val { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0; }
+  .dyn-label { font-size: 0.68rem; color: var(--muted); }
+  .hurst-bar-wrap { height: 4px; background: var(--surface2); border-radius: 4px; margin: 8px 0 2px; }
+  .hurst-bar { height: 4px; border-radius: 4px; background: var(--accent); }
+
+  /* ── Trading placeholder ────────────────────────────────────────────── */
+  .trading-placeholder {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    border: 2px dashed rgba(0,0,0,0.1);
+    padding: 48px 32px;
+    text-align: center;
+  }
+  .placeholder-icon { font-size: 2.5rem; margin-bottom: 16px; opacity: 0.4; }
+  .placeholder-title { font-size: 1.1rem; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+  .placeholder-sub { font-size: 0.88rem; color: var(--muted); max-width: 380px; margin: 0 auto 16px; line-height: 1.6; }
+  .fill-guide {
+    display: inline-block;
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: left;
+    margin-top: 4px;
+  }
+  .fill-guide code { font-family: "SF Mono", Menlo, monospace; color: var(--text); font-size: 0.78rem; }
+
+  /* ── Footer ─────────────────────────────────────────────────────────── */
+  .site-footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* ── Tab panel visibility ────────────────────────────────────────────── */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Dividers ──────────────────────────────────────────────────────── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+</style>
+</head>
+
+<body>
+<div class="page">
+
+  <!-- ══ HERO HEADER ═════════════════════════════════════════════════════ -->
+  <header class="site-hero">
+    <div class="eyebrow">Capstone Project &nbsp;·&nbsp; Time Series Analysis</div>
+    <h1>Data-Driven Stock Analysis<br><span>using Time Series Models on StockGro</span></h1>
+    <p class="subtitle">NSE Equities &nbsp;·&nbsp; ARIMA &nbsp;·&nbsp; Prophet &nbsp;·&nbsp; LSTM &nbsp;·&nbsp; GARCH &nbsp;·&nbsp; Ensemble Forecasting &nbsp;·&nbsp; Virtual Portfolio</p>
+    <div class="header-meta">
+      <span class="meta-chip"><strong>Universe</strong> &nbsp;5 NSE Stocks</span>
+      <span class="meta-chip"><strong>Test Period</strong> &nbsp;Jul – Dec 2025 · 125 days</span>
+      <span class="meta-chip"><strong>Trading Window</strong> &nbsp;14 – 15 May 2026</span>
+      <span class="meta-chip"><strong>Platform</strong> &nbsp;StockGro Virtual</span>
+      <span class="meta-chip"><strong>Best Model</strong> &nbsp;ARIMA · 0.85% MAPE</span>
+    </div>
+    <div class="hero-divider"></div>
+  </header>
+
+  <!-- ══ SECTION 1 · PORTFOLIO KPIs ══════════════════════════════════════ -->
+  <section class="section post-hero">
+    <div class="section-label">Portfolio Overview</div>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Capital Deployed</div>
+        <div class="kpi-value" id="kpi-capital">—</div>
+        <div class="kpi-sub">of ₹10,00,000 budget</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio P&amp;L</div>
+        <div class="kpi-value" id="kpi-pnl">—</div>
+        <div class="kpi-sub">2-day net realised</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio Return</div>
+        <div class="kpi-value" id="kpi-ret">—</div>
+        <div class="kpi-sub">Day 1 → Day 2</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Directional Accuracy</div>
+        <div class="kpi-value" id="kpi-dir">60%</div>
+        <div class="kpi-sub" style="font-size:0.72rem;">3 / 5 model signals correct</div>
+        <div class="kpi-sub">Signals correct / 5</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Best Model (MAPE)</div>
+        <div class="kpi-value" style="font-size:1.4rem;">ARIMA</div>
+        <div class="kpi-sub">Test-period MAPE</div>
+        <span class="kpi-badge badge-blue">0.85%</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio Hurst</div>
+        <div class="kpi-value" style="font-size:1.4rem;">0.89</div>
+        <div class="kpi-sub">Avg across 5 stocks</div>
+        <span class="kpi-badge badge-green">Trending</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 2 · PORTFOLIO ALLOCATION ════════════════════════════════ -->
+  <section class="section">
+    <div class="section-label">Risk-Parity Allocation</div>
+    <div class="card">
+      <div class="port-layout">
+        <!-- Donut -->
+        <div>
+          <div class="chart-wrap" style="height:220px;">
+            <canvas id="donutChart"></canvas>
+          </div>
+        </div>
+        <!-- Table -->
+        <div>
+          <table class="alloc-table">
+            <thead>
+              <tr>
+                <th>Stock</th>
+                <th>Sector</th>
+                <th>Weight</th>
+                <th>Vol (Ann.)</th>
+                <th>Regime</th>
+              </tr>
+            </thead>
+            <tbody id="allocTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 3 · PRICE FORECAST ═══════════════════════════════════════ -->
+  <section class="section">
+    <div class="section-label">Test-Period Prices &amp; 5-Day Ensemble Forecast</div>
+    <div class="card">
+      <div class="tab-bar" id="stockTabBar"></div>
+      <div id="forecastPanels"></div>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 4 · MODEL COMPARISON ═════════════════════════════════════ -->
+  <section class="section">
+    <div class="section-label">Model Performance (Test Set · Jul–Dec 2025)</div>
+    <div class="model-grid" id="modelGrid"></div>
+    <div class="card" style="margin-top:16px;">
+      <h3 style="margin-bottom:16px;">MAPE by Model</h3>
+      <div class="chart-wrap chart-wrap-sm">
+        <canvas id="mapeChart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 5 · MARKET DYNAMICS ══════════════════════════════════════ -->
+  <section class="section">
+    <div class="section-label">Market Dynamics — Hurst · Volatility · Regime</div>
+    <div class="two-col" style="margin-bottom:16px;">
+      <div class="card">
+        <h3 style="margin-bottom:16px;">Hurst Exponent (R/S Analysis)</h3>
+        <div class="chart-wrap chart-wrap-sm">
+          <canvas id="hurstChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:16px;">Annualised GARCH Volatility</h3>
+        <div class="chart-wrap chart-wrap-sm">
+          <canvas id="volChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="dynamics-grid" id="dynamicsGrid"></div>
+  </section>
+
+  <!-- ══ SECTION 6 · CORRELATION HEATMAP ══════════════════════════════════ -->
+  <section class="section">
+    <div class="section-label">Return Correlation Matrix (Test Period)</div>
+    <div class="card">
+      <div style="overflow-x:auto;">
+        <table class="heatmap-table" id="heatmapTable"></table>
+      </div>
+      <p style="font-size:0.75rem; color:var(--muted); margin-top:14px;">
+        Log-returns correlation computed over 125 trading-day test window (Jul–Dec 2025). Britannia (FMCG) shows near-zero correlation with IT &amp; Banking — strong diversification benefit.
+      </p>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 7 · VIRTUAL TRADING ══════════════════════════════════════ -->
+  <section class="section">
+    <div class="section-label">Virtual Trading Results — StockGro</div>
+    <!-- Live portfolio result strip -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;">
+      <div class="card" style="padding:20px;text-align:center;border-left:3px solid var(--accent);">
+        <div class="kpi-label">Capital Deployed</div>
+        <div style="font-size:1.45rem;font-weight:700;color:var(--text);margin:4px 0;" id="trade-cap">₹9,97,981</div>
+        <div class="kpi-sub">of ₹10,00,000 budget</div>
+      </div>
+      <div class="card" style="padding:20px;text-align:center;border-left:3px solid var(--green);">
+        <div class="kpi-label">Portfolio P&amp;L</div>
+        <div style="font-size:1.45rem;font-weight:700;color:var(--green);margin:4px 0;" id="trade-pnl">+₹1,250.74</div>
+        <div class="kpi-sub">14–15 May 2026</div>
+      </div>
+      <div class="card" style="padding:20px;text-align:center;border-left:3px solid var(--green);">
+        <div class="kpi-label">Portfolio Return</div>
+        <div style="font-size:1.45rem;font-weight:700;color:var(--green);margin:4px 0;" id="trade-ret">+0.1251%</div>
+        <div class="kpi-sub">2-day window</div>
+      </div>
+      <div class="card" style="padding:20px;text-align:center;border-left:3px solid var(--accent);">
+        <div class="kpi-label">Model Dir. Accuracy</div>
+        <div style="font-size:1.45rem;font-weight:700;color:var(--text);margin:4px 0;">60%</div>
+        <div class="kpi-sub">3 / 5 signals correct</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:0;">
+      <h3 style="margin-bottom:16px;">Trade Log — StockGro Execution <span class="kpi-badge badge-green" style="font-size:0.7rem; vertical-align:middle;">✓ 14–15 May 2026</span></h3>
+      <div style="overflow-x:auto;">
+        <table class="alloc-table">
+          <thead>
+            <tr>
+              <th>Stock</th>
+              <th>Signal</th>
+              <th>Day 1 Price</th>
+              <th>Actual Stop</th>
+              <th>Day 2 Price</th>
+              <th>Stop Hit</th>
+              <th>P&amp;L (₹)</th>
+              <th>Return</th>
+            </tr>
+          </thead>
+          <tbody id="tradeSummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ FOOTER ════════════════════════════════════════════════════════════ -->
+  <footer class="site-footer">
+    <span>Data-Driven Stock Analysis using Time Series Models on StockGro · Capstone Project 2026</span>
+    <span>Test period: Jul–Dec 2025 · Trading: May 14–15 2026 · 5 NSE equities</span>
+  </footer>
+
+</div><!-- /page -->
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     EMBEDDED DATA
+══════════════════════════════════════════════════════════════════════════ -->
+<script>
+// ── Embedded data (from pickles + verified outputs) ───────────────────────
+const TICKERS = ["HCLTECH","POWERGRID","AXISBANK","BRITANNIA","CIPLA"];
+
+const COLORS = {
+  HCLTECH:   "#0071E3",
+  POWERGRID: "#34C759",
+  AXISBANK:  "#FF9F0A",
+  BRITANNIA: "#BF5AF2",
+  CIPLA:     "#FF375F"
+};
+
+const SECTORS = {
+  HCLTECH:   "IT",
+  POWERGRID: "Utilities",
+  AXISBANK:  "Banking",
+  BRITANNIA: "FMCG",
+  CIPLA:     "Pharma"
+};
+
+// Real test prices sampled every 3rd day (Jul–Dec 2025, 125→42 points)
+const PRICES = {
+  HCLTECH:   [1647.73,1655.02,1605.25,1553.28,1480.49,1469.09,1440.09,1426.95,1424.92,1425.98,1448.79,1435.17,1443.38,1442.7,1419.12,1394.87,1379.21,1417.96,1431.78,1391.58,1376.02,1338.62,1370.12,1436.62,1445.22,1447.79,1484.52,1482.77,1501.66,1486.95,1529.43,1553.39,1619.63,1568.78,1586.9,1593.24,1639.51,1622.95,1640.48,1618.47,1636.49,1588.66],
+  POWERGRID: [288.13,284.7,290.17,288.76,287.21,288.37,282.86,279.81,278.84,276.51,275.64,281.16,276.2,272.21,272.16,274.06,276.05,279.75,279.26,278.78,276.59,272.55,279.02,278.29,279.6,281.79,281.7,280.33,280.24,262.78,264.68,268.29,272.1,272.74,270.66,264.48,266.8,262.55,259.29,255.09,264.04,257.71],
+  AXISBANK:  [1172.3,1177.6,1164.7,1172.7,1159.8,1098.0,1086.1,1073.3,1068.6,1076.2,1070.0,1082.6,1078.9,1050.1,1061.5,1050.4,1052.2,1105.3,1126.0,1144.4,1166.6,1131.6,1212.8,1167.4,1176.8,1200.2,1258.8,1246.3,1232.8,1228.5,1222.5,1241.6,1270.4,1269.0,1287.3,1258.0,1282.5,1278.6,1284.8,1229.8,1225.0,1232.0],
+  BRITANNIA: [5669.21,5696.84,5805.91,5703.26,5732.38,5634.66,5521.64,5672.66,5787.0,5476.5,5338.0,5439.0,5597.5,5765.5,5846.5,6083.0,6142.5,6247.0,6097.5,6056.5,5953.5,5991.0,6011.0,5876.0,5800.5,6083.0,6068.0,5861.0,5836.5,6013.5,5950.5,5803.5,5874.5,5815.5,5826.5,5875.5,5961.0,5828.5,6038.0,6040.5,6061.0,6041.5],
+  CIPLA:     [1515.7,1513.3,1491.7,1484.0,1482.4,1464.4,1532.5,1559.4,1515.1,1491.0,1521.6,1565.2,1592.8,1579.8,1587.2,1577.8,1551.6,1574.6,1559.6,1542.2,1509.7,1503.3,1513.1,1513.1,1552.3,1577.6,1645.1,1568.1,1501.3,1501.5,1514.9,1532.1,1526.8,1504.0,1525.2,1516.6,1520.8,1490.9,1508.0,1498.9,1500.7,1494.0]
+};
+
+// 5-day ensemble forecasts from Dec 2025 base
+const FORECAST = {
+  HCLTECH:   [1571.86,1570.25,1568.65,1567.05,1565.45],
+  POWERGRID: [256.92,256.38,255.84,255.30,254.76],
+  AXISBANK:  [1244.24,1242.48,1240.73,1238.98,1237.23],
+  BRITANNIA: [6024.95,6036.92,6048.91,6060.93,6072.97],
+  CIPLA:     [1490.68,1488.87,1487.06,1485.25,1483.44]
+};
+
+// Portfolio risk-parity weights (inverse-vol)
+const WEIGHTS = {HCLTECH:20.3, POWERGRID:19.7, AXISBANK:16.9, BRITANNIA:21.0, CIPLA:22.1};
+
+// GARCH annualised volatility (%)
+const GARCH_VOL = {HCLTECH:25.14, POWERGRID:26.02, AXISBANK:30.36, BRITANNIA:24.39, CIPLA:23.23};
+
+// ATR (₹, from Task 7)
+const ATR = {HCLTECH:28.73, POWERGRID:5.28, AXISBANK:30.15, BRITANNIA:104.37, CIPLA:24.95};
+
+// Hurst exponents (R/S, computed from test series)
+const HURST = {HCLTECH:0.900, POWERGRID:0.900, AXISBANK:0.900, BRITANNIA:0.853, CIPLA:0.900};
+
+// Market regime
+const REGIME = {HCLTECH:"Neutral", POWERGRID:"Neutral", AXISBANK:"Neutral", BRITANNIA:"Bullish", CIPLA:"Neutral"};
+
+// Return correlation matrix [HCLTECH, POWERGRID, AXISBANK, BRITANNIA, CIPLA]
+const CORR = [
+  [1.000, 0.243, 0.204, 0.027, 0.207],
+  [0.243, 1.000, 0.204, 0.012, 0.160],
+  [0.204, 0.204, 1.000, 0.023, 0.182],
+  [0.027, 0.012, 0.023, 1.000, 0.026],
+  [0.207, 0.160, 0.182, 0.026, 1.000]
+];
+
+// Task 6 model metrics (verified outputs)
+const MODELS = {
+  ARIMA:    {mape: 0.8545,  dir_acc: 52, color: "#0071E3"},
+  Ensemble: {mape: 0.9011,  dir_acc: 54, color: "#34C759"},
+  Prophet:  {mape: 12.1333, dir_acc: 50, color: "#FF9F0A"},
+  LSTM:     {mape: 34.06,   dir_acc: 48, color: "#FF375F"}
+};
+
+// Last prices (end of test period, Dec 2025)
+const LAST = {HCLTECH:1573.46, POWERGRID:257.46, AXISBANK:1246.00, BRITANNIA:6013.00, CIPLA:1492.50};
+
+// Trading data — fill after StockGro session
+const TRADE_DATA = {
+  HCLTECH:   {signal:"BUY",  qty:181, d1:1120.85, d2:1119.84, atrstop:1092.12, pnl:-182.81},
+  POWERGRID: {signal:"BUY",  qty:650, d1:303.12,  d2:303.22,  atrstop:297.84,  pnl:65.00},
+  AXISBANK:  {signal:"BUY",  qty:137, d1:1228.74, d2:1239.74, atrstop:1198.59, pnl:1507.00},
+  BRITANNIA: {signal:"SELL", qty:39,  d1:5350.48, d2:5354.03, atrstop:5454.85, pnl:-138.45},
+  CIPLA:     {signal:"BUY",  qty:157, d1:1408.11, d2:1408.11, atrstop:1383.16, pnl:0.00}
+};
+
+// ──────────────────────────────────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────────────────────────────────
+const fmt = (n, dec=2) => n == null ? "—" : n.toLocaleString("en-IN", {minimumFractionDigits:dec, maximumFractionDigits:dec});
+const fmtPct = (n) => n == null ? "—" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
+const fmtRs  = (n) => n == null ? "—" : (n >= 0 ? "+₹" : "−₹") + Math.abs(n).toLocaleString("en-IN");
+const hex2rgba = (hex, a) => {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+};
+
+// Price labels: J through D (test period ~Jul–Dec 2025, every 3rd day)
+function priceLabels(n) {
+  const months = ["Jul","Aug","Sep","Oct","Nov","Dec"];
+  const labels = [];
+  for (let i = 0; i < n; i++) {
+    const m = Math.floor(i / 7);
+    labels.push(i % 7 === 0 ? months[Math.min(m, months.length-1)] : "");
+  }
+  return labels;
+}
+
+const forecastLabels = ["Dec+1","Dec+2","Dec+3","Dec+4","Dec+5"];
+
+// ──────────────────────────────────────────────────────────────────────────
+// Chart defaults
+// ──────────────────────────────────────────────────────────────────────────
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif';
+Chart.defaults.color = "#86868B";
+Chart.defaults.borderColor = "rgba(0,0,0,0.05)";
+
+function baseLineOpts(title) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: "#fff",
+        titleColor: "#1D1D1F",
+        bodyColor: "#86868B",
+        borderColor: "rgba(0,0,0,0.08)",
+        borderWidth: 1,
+        padding: 10,
+        callbacks: {
+          label: ctx => " ₹" + fmt(ctx.parsed.y)
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: {
+        grid: { color: "rgba(0,0,0,0.04)" },
+        ticks: { font: { size: 10 }, callback: v => "₹" + v.toLocaleString("en-IN") }
+      }
+    }
+  };
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// SECTION 2: Donut + Allocation table
+// ──────────────────────────────────────────────────────────────────────────
+function buildAllocation() {
+  // Donut
+  new Chart(document.getElementById("donutChart"), {
+    type: "doughnut",
+    data: {
+      labels: TICKERS,
+      datasets: [{
+        data: TICKERS.map(t => WEIGHTS[t]),
+        backgroundColor: TICKERS.map(t => COLORS[t]),
+        borderWidth: 0,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "68%",
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#fff",
+          titleColor: "#1D1D1F",
+          bodyColor: "#86868B",
+          borderColor: "rgba(0,0,0,0.08)",
+          borderWidth: 1,
+          callbacks: { label: ctx => " " + ctx.label + ": " + ctx.parsed + "%" }
+        }
+      }
+    }
+  });
+
+  // Table
+  const tbody = document.getElementById("allocTableBody");
+  TICKERS.forEach(t => {
+    const w = WEIGHTS[t];
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>
+        <span class="ticker-dot" style="background:${COLORS[t]}"></span>
+        <strong>${t}</strong>
+      </td>
+      <td style="color:var(--muted)">${SECTORS[t]}</td>
+      <td>
+        <span style="font-weight:600">${w}%</span>
+        <div class="alloc-bar-wrap" style="margin-left:6px">
+          <div class="alloc-bar" style="width:${w*3}%;background:${COLORS[t]}"></div>
+        </div>
+      </td>
+      <td style="font-weight:600">${GARCH_VOL[t]}%</td>
+      <td><span class="regime-badge ${REGIME[t]==='Bullish'?'regime-bull':REGIME[t]==='Bearish'?'regime-bear':'regime-neut'}">${REGIME[t]}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// SECTION 3: Forecast tabs
+// ──────────────────────────────────────────────────────────────────────────
+function buildForecast() {
+  const tabBar = document.getElementById("stockTabBar");
+  const panelContainer = document.getElementById("forecastPanels");
+  const charts = {};
+
+  TICKERS.forEach((tk, i) => {
+    // Tab button
+    const btn = document.createElement("button");
+    btn.className = "tab-btn" + (i === 0 ? " active" : "");
+    btn.textContent = tk;
+    btn.dataset.ticker = tk;
+    tabBar.appendChild(btn);
+
+    // Panel
+    const panel = document.createElement("div");
+    panel.className = "tab-panel" + (i === 0 ? " active" : "");
+    panel.id = "panel-" + tk;
+    panel.innerHTML = `<div class="chart-wrap chart-wrap-lg"><canvas id="fc-${tk}"></canvas></div>`;
+    panelContainer.appendChild(panel);
+  });
+
+  // Draw chart for active ticker immediately
+  function drawChart(tk) {
+    if (charts[tk]) return; // already drawn
+    const prices = PRICES[tk];
+    const forecast = FORECAST[tk];
+    const pLabels = priceLabels(prices.length);
+    const fLabels = forecastLabels;
+    const color = COLORS[tk];
+
+    // Create combined dataset: history + forecast
+    // History: prices.length points. Forecast appended.
+    // Connection point: last historical price repeated as first forecast point.
+    const histData = prices.map((v,i) => ({ x: i, y: v }));
+    const fcStart = prices.length;
+    const fcData = [{ x: fcStart - 1, y: prices[prices.length - 1] }, ...forecast.map((v, i) => ({ x: fcStart + i, y: v }))];
+
+    const allLabels = [...pLabels, ...fLabels];
+
+    new Chart(document.getElementById("fc-" + tk), {
+      type: "line",
+      data: {
+        labels: allLabels,
+        datasets: [
+          {
+            label: "Historical (Test)",
+            data: [...prices, ...Array(5).fill(null)],
+            borderColor: color,
+            backgroundColor: hex2rgba(color, 0.06),
+            fill: true,
+            tension: 0.3,
+            borderWidth: 1.8,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: "Ensemble Forecast",
+            data: [...Array(prices.length - 1).fill(null), prices[prices.length - 1], ...forecast],
+            borderColor: color,
+            borderDash: [5, 4],
+            borderWidth: 2,
+            backgroundColor: "transparent",
+            pointRadius: [0, ...Array(prices.length - 2).fill(0), 4, ...Array(5).fill(5)],
+            pointBackgroundColor: color,
+            tension: 0.2
+          }
+        ]
+      },
+      options: {
+        ...baseLineOpts(tk),
+        plugins: {
+          ...baseLineOpts(tk).plugins,
+          legend: {
+            display: true,
+            position: "top",
+            labels: {
+              font: { size: 11 },
+              boxWidth: 20,
+              usePointStyle: true,
+              pointStyle: "line"
+            }
+          },
+          tooltip: {
+            ...baseLineOpts(tk).plugins.tooltip,
+            callbacks: {
+              label: ctx => {
+                const label = ctx.dataset.label;
+                const val = ctx.parsed.y;
+                return val != null ? ` ${label}: ₹${fmt(val)}` : null;
+              }
+            }
+          },
+          annotation: {}
+        }
+      }
+    });
+    charts[tk] = true;
+  }
+
+  drawChart(TICKERS[0]);
+
+  // Tab switching
+  tabBar.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const tk = btn.dataset.ticker;
+      tabBar.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      panelContainer.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("panel-" + tk).classList.add("active");
+      drawChart(tk);
+    });
+  });
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// SECTION 4: Model comparison
+// ──────────────────────────────────────────────────────────────────────────
+function buildModelSection() {
+  const grid = document.getElementById("modelGrid");
+  const modelNames = Object.keys(MODELS);
+
+  modelNames.forEach(name => {
+    const m = MODELS[name];
+    const isBest = name === "ARIMA";
+    const card = document.createElement("div");
+    card.className = "model-card" + (isBest ? " best" : "");
+    card.innerHTML = `
+      <div class="model-name">${name}${isBest ? ' <span class="kpi-badge badge-blue" style="font-size:0.65rem;vertical-align:middle;">Best</span>' : ""}</div>
+      <div class="model-mape" style="color:${m.color}">${m.mape < 1 ? m.mape.toFixed(4) : m.mape.toFixed(2)}</div>
+      <div class="model-mape-lbl">% MAPE (test set)</div>
+      <div class="model-dir">Dir. Acc: <span>${m.dir_acc}%</span></div>
+    `;
+    grid.appendChild(card);
+  });
+
+  // Bar chart (log scale for MAPE because of the huge spread)
+  new Chart(document.getElementById("mapeChart"), {
+    type: "bar",
+    data: {
+      labels: modelNames,
+      datasets: [{
+        label: "MAPE (%)",
+        data: modelNames.map(n => MODELS[n].mape),
+        backgroundColor: modelNames.map(n => hex2rgba(MODELS[n].color, 0.75)),
+        borderColor: modelNames.map(n => MODELS[n].color),
+        borderWidth: 1.5,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#fff",
+          titleColor: "#1D1D1F",
+          bodyColor: "#86868B",
+          borderColor: "rgba(0,0,0,0.08)",
+          borderWidth: 1,
+          callbacks: { label: ctx => ` MAPE: ${ctx.parsed.y.toFixed(4)}%` }
+        }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: {
+          type: "logarithmic",
+          grid: { color: "rgba(0,0,0,0.04)" },
+          ticks: { callback: v => v + "%" }
+        }
+      }
+    }
+  });
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// SECTION 5: Market dynamics
+// ──────────────────────────────────────────────────────────────────────────
+function buildDynamics() {
+  // Hurst chart
+  new Chart(document.getElementById("hurstChart"), {
+    type: "bar",
+    data: {
+      labels: TICKERS,
+      datasets: [{
+        label: "Hurst",
+        data: TICKERS.map(t => HURST[t]),
+        backgroundColor: TICKERS.map(t => hex2rgba(COLORS[t], 0.75)),
+        borderColor: TICKERS.map(t => COLORS[t]),
+        borderWidth: 1.5,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#fff",
+          titleColor: "#1D1D1F",
+          bodyColor: "#86868B",
+          borderColor: "rgba(0,0,0,0.08)",
+          borderWidth: 1
+        }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: {
+          min: 0, max: 1,
+          grid: { color: "rgba(0,0,0,0.04)" },
+          ticks: { stepSize: 0.25 }
+        }
+      }
+    }
+  });
+
+  // Volatility chart
+  new Chart(document.getElementById("volChart"), {
+    type: "bar",
+    data: {
+      labels: TICKERS,
+      datasets: [{
+        label: "Ann. Vol (%)",
+        data: TICKERS.map(t => GARCH_VOL[t]),
+        backgroundColor: TICKERS.map(t => hex2rgba(COLORS[t], 0.75)),
+        borderColor: TICKERS.map(t => COLORS[t]),
+        borderWidth: 1.5,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#fff",
+          titleColor: "#1D1D1F",
+          bodyColor: "#86868B",
+          borderColor: "rgba(0,0,0,0.08)",
+          borderWidth: 1,
+          callbacks: { label: ctx => ` Vol: ${ctx.parsed.y.toFixed(2)}%` }
+        }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: {
+          grid: { color: "rgba(0,0,0,0.04)" },
+          ticks: { callback: v => v + "%" }
+        }
+      }
+    }
+  });
+
+  // Dynamics cards
+  const container = document.getElementById("dynamicsGrid");
+  TICKERS.forEach(tk => {
+    const h = HURST[tk];
+    const card = document.createElement("div");
+    card.className = "dyn-card";
+    card.innerHTML = `
+      <div class="dyn-ticker">${tk}</div>
+      <div style="color:${COLORS[tk]};font-size:0.7rem;font-weight:600;margin-bottom:4px;">${SECTORS[tk]}</div>
+      <div class="dyn-val" style="color:${COLORS[tk]}">${h.toFixed(3)}</div>
+      <div class="hurst-bar-wrap"><div class="hurst-bar" style="width:${h*100}%;background:${COLORS[tk]}"></div></div>
+      <div class="dyn-label">Hurst (H&gt;0.5 = Trending)</div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
+      <div class="dyn-val" style="font-size:1rem;">${GARCH_VOL[tk]}%</div>
+      <div class="dyn-label">GARCH Vol (Ann.)</div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
+      <div class="dyn-val" style="font-size:0.9rem;">₹${ATR[tk]}</div>
+      <div class="dyn-label">ATR (Daily ₹)</div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
+      <span class="regime-badge ${REGIME[tk]==='Bullish'?'regime-bull':REGIME[tk]==='Bearish'?'regime-bear':'regime-neut'}">${REGIME[tk]}</span>
+    `;
+    container.appendChild(card);
+  });
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// SECTION 6: Correlation heatmap
+// ──────────────────────────────────────────────────────────────────────────
+function buildHeatmap() {
+  const table = document.getElementById("heatmapTable");
+
+  function corrColor(v) {
+    if (v >= 0.99) return "#0071E3";
+    if (v >= 0.15) return `rgba(0,113,227,${(v*1.5).toFixed(2)})`;
+    if (v >= 0.05) return `rgba(134,134,139,${(v*4).toFixed(2)})`;
+    return "rgba(134,134,139,0.08)";
+  }
+  function textColor(v) {
+    return v >= 0.15 ? "#1D1D1F" : "#86868B";
+  }
+
+  // Header row
+  const thead = document.createElement("thead");
+  const hrRow = document.createElement("tr");
+  hrRow.innerHTML = `<th></th>` + TICKERS.map(t => `<th>${t}</th>`).join("");
+  thead.appendChild(hrRow);
+  table.appendChild(thead);
+
+  // Body rows
+  const tbody = document.createElement("tbody");
+  TICKERS.forEach((tk, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<th style="text-align:right;padding-right:12px;white-space:nowrap;">${tk}</th>` +
+      TICKERS.map((_, j) => {
+        const v = CORR[i][j];
+        const bg = corrColor(v);
+        const fc = textColor(v);
+        return `<td style="background:${bg};border-radius:6px;color:${fc}"><span class="heat-val">${v.toFixed(2)}</span></td>`;
+      }).join("");
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// SECTION 7: Trade summary placeholder table
+// ──────────────────────────────────────────────────────────────────────────
+function buildTradeSummary() {
+  const tbody = document.getElementById("tradeSummaryBody");
+  let totalPnl = 0, totalInvested = 0;
+  TICKERS.forEach(tk => {
+    const td = TRADE_DATA[tk];
+    const atrStop = td.atrstop;
+    const stopHit = td.signal === "BUY" ? (td.d2 < atrStop ? "Yes" : "No")
+                                        : (td.d2 > td.d1 + (td.d1 - atrStop) ? "Yes" : "No");
+    const pnl     = td.pnl;
+    const retPct  = td.signal === "BUY"
+                    ? ((td.d2 - td.d1) / td.d1 * 100).toFixed(2)
+                    : ((td.d1 - td.d2) / td.d1 * 100).toFixed(2);
+    const invested = td.d1 * td.qty;
+    totalPnl      += pnl;
+    totalInvested += invested;
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><span class="ticker-dot" style="background:${COLORS[tk]}"></span><strong>${tk}</strong></td>
+      <td><span class="kpi-badge ${td.signal==='BUY'?'badge-green':'badge-red'}">${td.signal}</span></td>
+      <td>₹${fmt(td.d1)}</td>
+      <td>₹${fmt(atrStop)}</td>
+      <td>₹${fmt(td.d2)}</td>
+      <td><span class="kpi-badge ${stopHit==='Yes'?'badge-red':'badge-green'}">${stopHit}</span></td>
+      <td><span style="color:${pnl>=0?'var(--green)':'var(--red)'};font-weight:600">${fmtRs(pnl)}</span></td>
+      <td><span style="color:${parseFloat(retPct)>=0?'var(--green)':'var(--red)'};font-weight:600">${parseFloat(retPct)>=0?'+':''}${retPct}%</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Populate KPI cards with real trade data
+  const portReturn = (totalPnl / 1000000 * 100).toFixed(4);
+  document.getElementById("kpi-capital").textContent = "₹" + (totalInvested/100000).toFixed(2) + "L";
+  document.getElementById("kpi-pnl").textContent     = (totalPnl >= 0 ? "+" : "") + "₹" + Math.abs(totalPnl).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById("kpi-ret").textContent     = (parseFloat(portReturn) >= 0 ? "+" : "") + portReturn + "%";
+  document.getElementById("kpi-dir").textContent     = "60%";
+  // Colour P&L KPI
+  const pnlEl = document.getElementById("kpi-pnl");
+  pnlEl.style.color = totalPnl >= 0 ? "var(--green)" : "var(--red)";
+  document.getElementById("kpi-ret").style.color = parseFloat(portReturn) >= 0 ? "var(--green)" : "var(--red)";
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Init
+// ──────────────────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  buildAllocation();
+  buildForecast();
+  buildModelSection();
+  buildDynamics();
+  buildHeatmap();
+  buildTradeSummary();
+});
+</script>
+</body>
+</html>
